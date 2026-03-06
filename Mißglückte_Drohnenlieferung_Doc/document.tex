@@ -1,0 +1,1089 @@
+%%This is a very basic article template.
+%%There is just one section and two subsections.
+\documentclass{article}
+
+\author{Philipp Haustein (Teilnahme-id: 6257)}
+
+\usepackage[utf8]{inputenc}
+\usepackage[german]{babel} 
+\usepackage{listings}
+\usepackage{color}
+\usepackage{graphicx}
+\usepackage{forloop}
+\usepackage[total={15.75cm,25.5cm},
+top=1.6cm, left=2cm, includeheadfoot,
+headsep=2\baselineskip, headheight=2\baselineskip,
+footskip=2\baselineskip]{geometry} 
+\usepackage{scrpage2}
+\pagestyle{scrheadings}
+
+\ihead{Teilnahme-id: 6257}
+\chead{Philipp, Haustein}
+\ohead{\pagemark}
+\cfoot{\pagemark}
+
+\DeclareGraphicsExtensions{.pdf,.png,.jpg}
+\graphicspath{{./res/}}
+
+\title{Mißglückte Drohnenlieferung}
+
+\begin{document}
+
+\maketitle
+
+\section{Grundwissen}
+Die Welt in dieser Aufgabe besteht aus Häusern, die in einem Gitter angeordnet
+sind. Auf jedem dieser Häuser liegt ein Paket. Viele dieser Pakete liegen auf
+dem falschen Haus. Deshalb müssen die Pakete sich ihren Weg über die Häuser
+bahnen. Ein Paket kann sich auf 5 Arten und Weisen bewegen: Hoch, Runter, Links,
+Rechts und Warten. In einem Zug ergeben sich daraus $5^p$ Möglichkeiten, wenn p
+die Anzahl der Pakete ist. Mit zunehmender Anzahl an Zügen der Lösung steigt die
+Anzahl an Kombinationen exponentiell, also $(5^p)^n$, wenn n die Anzahl an Zügen
+der Lösung ist.
+Davon habe ich aber nicht die Möglichkeiten abgezogen, bei welchen zwei Pakete
+auf einem Haus liegen oder einige Pakete nicht an ihr Ziel kommen. Trotzdem muss
+ein Bruteforce-Algorithmus alle Möglichkeiten durchspielen, wodurch sich  
+die äußerst suboptimale Laufzeit von $O((5^p)^n)$ bei Bruteforce ergibt. Deshalb
+haben sich schlaue Menschen folgende Algorithmen ausgedacht.
+\subsection{A*}
+A* ist ein Standard-Algorithmus, wenn es um Wegfindung in Welten mit
+gitterförmig angeordneten Feldern geht. A* arbeitet mit einer open- und einer
+closed-List. In der open-List befinden sich alle Felder, die schon entdeckt aber
+noch nicht untersucht worden sind. Sie sind nach den Kosten, die sie
+verursachen, geordnet. Die Kosten setzen sich zusammen aus der Länge des Weges
+des Feldes, von welcher man diese entdeckt $+1$ und der vermutlichen Stecke zum
+Ziel.
+Das könnte z.B. die Summe der Distanz auf der X- und Y-Achse sein. Der
+Algorithmus braucht mehrere Durchläufe. In jeden Durchlauf wird das Element mit
+den geringsten Kosten aus der open-List entfernt. Wenn dieses Element nicht das
+Ziel ist, dann soll dieses Element zur closed-List hinzugefügt werden. Die
+Felder, die man von diesem Feld ereicht, werden zur open-List hinzugefügt, wenn
+diese nicht in der open- oder der closed-List sind. Wenn das aktuelle Feld aber
+das Zielfeld ist, wird rekursiv vom Zielfeld aus immer das Nachbarfeld aus der
+closed-List ausgewählt, welches die geringsten Kosten verursacht und zu dem
+Weg vorn hinzugefügt.
+\subsection{Cooperative A* (CA)}
+Nun haben wir nicht nur ein Paket, wleches das Ziel finden muss, sondern auf
+jedem Feld liegt ein Paket mit einem Ziel. Damit alle Pakete nun an ihr Ziel
+kommen, haben sich schlaue Menschen den Cooperative-A*-Algorithmus ausgedacht.
+Dieser arbeitet mit einer Reservation-Table, die zwei Raum- und eine Zeitachse
+besitzt. Jedes Paket kann sich nun die Häuser, die es auf dem Weg überläuft
+mit dazugehöriger Zeit in dieser Reservation-Table reservieren. Die anderen
+Pakete bekommen auch diese Reservation-Table, um ihren Weg auf die anderen
+Pakete anzupassen.
+\subsection{Hirachical Cooperative A* (HCA)}
+Wie der Name schon sagt, findet hier eine Priorisierung bestimmter Pakete
+statt, indem sie ihren Weg vor anderen Paketen planen können. Zudem können
+Pakete, die bei der Planung von anderen Paketen eingeschlossen wurden, eine
+höhere Priorität erhalten.
+\subsection{Windowed Hirachical Cooperative A* (WHCA)}
+In diesem Algorithmus wird am Anfang ein Zeitfenster W und K definiert. W gibt
+dabei an, wie weit jedes Paket seinen Weg voraus plant. K gibt an, wieviele
+von den vorgeplanten Schritten überhaupt von jedem Paket gegangen werden.
+Dieser Algorithmus läuft solange durch, bis alle Pakete ihr Ziel erreicht
+haben. In jeden Schritt wird die Hirachie aktualisiert und die Reservation-Table
+zurückgesetzt. Die Reservation-Table ist $W*Höhe*Breite$ groß. Das heisst, je
+größer W ist, desto weiter denken die Pakete voraus, aber der Speicherbedarf
+pro Durchlauf steigt. Je kleiner K ist, desto öfter kann die Hirachie
+aktualisiert werden, aber desto mehr Durchläufe sind nötig.
+\subsection{Conflict Orientated Windowed Hirachical Cooperative A* (CO-WHCA)}
+Im Unterschied zu dem vorherigen Algorithmus wird hier die Reservation-Table
+über den ganzen Prozess behalten. Wie auch WHAC braucht dieser Algorithmus mehrere
+Durchläufe. In jedem Durchlauf planen alle Pakete ihren Weg auf Basis der
+Reservation-Table W Zeitschritte voraus. Dieser Weg wird aber nicht in die
+Reservation-Table eingetragen, sondern falls Konflikte zwischen zwei oder
+mehreren Wegen entstehen, wird ein Konflikt-Owner festgelegt, der alleinigen
+Anspruch auf dises Feld erheben darf und trägt dies in die Reservation-Table
+ein, wodurch die anderen am Konflikt beteiligten Pakete ihren Weg umplanen
+müssen.
+Konflikt-Owner könnte z.B. das am Konflikt beteiligte Paket mit der höchsten
+Priorität sein.
+\section{Implementierung}
+Ich habe von allen oben genanten Algorithmen WHCA und optimiertes Bruteforce
+implementiert. Ich habe 'nur' WHCA implementiert, da ich mir von WHCA die besten
+Erfolgschancen erhofft habe, aber dann schnell bemerken musste, dass generell
+Cooperative A* und Co. nicht für so viele Agenten(Pakete), die zudem auf einer
+relativ kleinen Fläche ziemlich dicht verteilt sind, gedacht sind. Meistens
+scheitert es daran, das Pakete immer und immer wieder eingeschlossen werden,
+auch wenn bestimmte Pakete höher Priorität genießen. Die höher priorisierten
+Pakete schließen dann wieder Pakete ein, die niedriger priorisiert sind.
+\subsection{Welt-Klasse-}
+Die Welt-Klasse- enthält alle Pakete der Häuser, angeordnet nach ihren Zielen.
+\begin{lstlisting}
+private Package[][] packages;
+\end{lstlisting}
+Die Breite sowie die Höhe der Welt werden in sizex und sizey gespeichert und
+können über getSizeX() und getSizeY() von außen abgefragt werden.
+\begin{lstlisting}
+private int sizex;
+private int sizey;
+\end{lstlisting}
+\begin{lstlisting}
+public int getSizeX()
+public int getSizeY()
+\end{lstlisting}
+\subsection{Paket-Klasse-}
+Jedes Paket hat eine Position pos. Sie gibt an, auf welchem Haus sich das Pacet
+befindet. Zudem ist die Zielposition in target gespeichert.
+\begin{lstlisting}
+public Point pos;
+public Point target;
+\end{lstlisting}
+Zuden kann man über getDistance() die Entfernung eines Paketes abfragen, die
+sich aus der Summe der Distanz auf der X- und Y-Achse zusammensetzt.
+\begin{lstlisting}
+public int getDistance()
+\end{lstlisting}
+Die Bewegungen sind wie folgt in der Package-Klasse- definiert.
+\begin{lstlisting}
+public static final int None = 0; //Nichts
+public static final int UP = 1; //Hoch
+public static final int Down = 2; //Runter
+public static final int Left = 3; //Links
+public static final int Right = 4; //Rechts
+\end{lstlisting}
+Die Package-Klasse- bietet verschiedene Methoden zum Verschieben an; move() und
+moveback() (nicht statisch) bewegen das Paket.
+\begin{lstlisting}
+public void move(int direction)
+public void moveback(int direction)
+\end{lstlisting} 
+Über move() und moveback() (statisch) läst sich ein Punkt verschieben.
+\begin{lstlisting}
+public static void move(Point pos,int direction)
+public static void moveback(Point pos,int direction)
+\end{lstlisting}
+Über getmoved() und getmovedback() kann man sich den verschobenen Punkt
+zurückgeben lassen. Der übergebene Punkt wird dabei nicht verändert.
+\begin{lstlisting}
+public static Point getmoveed(Point pos,int direction)
+public static Point getmoveedback(Point pos,int direction)
+\end{lstlisting}
+\subsection{Solver-Klasse-}
+Die Solver-Klasse- ist ein Skelett für alle meine implementieren Algorithmen.
+Über sie werden alle meine Algorithemen initialisiert. Sie bietet jeden
+Algorithmus zum Start die Breite(sizex) und Höhe(sizey) der zu analysierenden
+Welt und die Pakete(packages) angeordnet nach ihrer Zielposition.
+\begin{lstlisting}
+public Solver(Package[][] packages,int sizex,int sizey)
+\end{lstlisting}
+Über die  abstakte Methode solve wird der Lösungsprozess gestarted.
+\begin{lstlisting}
+public abstract Entry<int[][][],int[][][]> solve();
+\end{lstlisting}
+Sie gibt die Bewegung der Pakete als Entry aus. Das Entry beinhaltet als Key
+die Bewegung der Pakete angeordnet nach der jeweiligen Position des
+Paketes im Lösungsprozesses und als Value die Bewegung der Pakete angeordnet
+nach den Zielen der Pakete. 
+\subsection{Bruteforce}
+Bei diesem Algorithmus gehe ich davon aus, das der optimale Weg aller Pakete
+mindestens so lang sein muss, dass das am weitesten enfernte Paket sein
+Ziel erreichen kann. Die Pakete werden in der Liste packages,  bestehend aus
+Arrays, gespeichert.
+\begin{lstlisting}
+private ArrayList<Package[]> packages;
+\end{lstlisting}
+In einem Array der Liste stehen alle Pakete der Welt drin. Diese sind aber
+geordnet nach dem Abstand zu ihren Zielen. Liste nur deshalb, damit man die
+Pakete in jedem Zug neu Priorisieren kann, ohne die Priorisierung des letzten
+Schrittes zu vergessen. Die Pakete werden nach ihrer Distanz zu ihrem Zielfeld
+geordnet (größte Distanz als erstes). Zudem ist die Menge an Zügen, die ich
+jeden Paket gebe, begrenzt. Die Begrenzung ist am Anfang die Distanz des am
+weitesten entfernten Feldes. Die Distanz wird bei mir immer aus der Summe
+der Distanz auf der X- und Y-Achse berechnet. Falls ich mit dieser Begrenzung
+keine Lösung finde, erhöhe ich das Limit an Zügen für jedes Feld. Die Grundidee
+ist, dass man solange Bewegungsrichtungen für jedes Paket ausprobiert, bis jedes
+entweder ein freies Feld findet oder ein Feld findet, von welchem man das Ziel
+in den limitierten Zeitraum erreicht. Falls alle Richtungen ausprobiert worden
+sind und kein Feld gefunden werden konnte, sucht der Algorithmus für das
+vorherige Paket nach einem anderen Feld.
+\begin{lstlisting}
+@Override
+public Entry<int[][][],int[][][]> solve() {
+	int length = packages.get(0)[0].getDistance();
+	ArrayList<AtomicInteger[]> skips = new ArrayList<AtomicInteger[]>(length);
+	ArrayList<int[][]> reservation = new ArrayList<int[][]>(length);
+	boolean clearold = false;
+	
+	int oldlayer = 0;
+	int size = sizex*sizey;
+	for(int i=0;i<length*size;){
+		int id = i%(size);
+		int layer = (i-id)/size;
+		
+		if(oldlayer<layer){
+			if(packages.size()-1<layer){
+				packages.add(Stream.of(packages.get(0))
+					.sorted((p1,p2) -> p2.getDistance()-
+							p1.getDistance())
+					.toArray(Package[]::new));
+			}else{
+				packages.set(layer,Stream.of(packages.get(0))
+					.sorted((p1,p2) -> p2.getDistance()-
+							p1.getDistance())
+					.toArray(Package[]::new));
+			}
+		}
+		oldlayer = layer;
+		
+		while(skips.size()<length){
+			skips.add(new AtomicInteger[size]);
+			IntStream.range(0,size).parallel()
+				.forEach(n -> skips.get(skips.size()-1)[n] 
+						= new AtomicInteger(0));
+		}
+		
+		while(reservation.size()<length){
+			reservation.add(new int[sizex][sizey]);
+			for(int[] forfill : reservation.get(reservation.size()-1)){
+				Arrays.fill(forfill,-1);
+			}
+		}
+		
+		if(clearold){
+			clearpackage(packages.get(layer)[id],skips.get(layer)[id]
+					,reservation.get(layer));
+		}
+		
+		if(solvepackage(packages.get(layer)[id],skips.get(layer)[id]
+				,length-layer-1, reservation.get(layer))){
+			i++;
+			clearold = false;
+		}else{
+			i--;
+			if(i<0){
+				length++;
+				i=0;
+			}
+			clearold = true;
+		}
+	}
+	IntStream.iterate(reservation.size()-1,i -> i-1).limit(reservation.size())
+		.forEach(l -> IntStream.range(0,size)
+			.forEach(i -> {
+				packages.get(l)[i].moveback(skips.get(l)[i].get()-1);
+				reservation.get(l)[packages.get(l)[i].pos.x]
+						[packages.get(l)[i].pos.y] 
+						= skips.get(l)[i].get()-1;
+			}));
+	int[][][] movediaghouse = reservation.stream().toArray(int[][][]::new);
+	int[][][] movediagpackage = new int[length][sizex][sizey];
+	IntStream.range(0,length).parallel()
+		.forEach(l -> IntStream.range(0,size)
+			.forEach(i -> {
+				movediagpackage[l][packages.get(l)[i].target.x]
+						[packages.get(l)[i].target.y] 
+						= skips.get(l)[i].decrementAndGet();
+			}));
+	return new SimpleEntry<int[][][],int[][][]>(movediaghouse,movediagpackage);
+}
+\end{lstlisting}
+Length ist das anfängliche Zuglimit. Dieses wird im ersten Zug an dem Feld
+bestimmt, welches am weitesten von seinem Ziel entfernt ist, also am höchsten
+priorisiert ist.
+Skips gibt an, in welchem Zug welches Paket wieviele Richtungen ausprobiert
+hat.
+Reservation ist die Reservation-Table. $reservation==-1$ heisst
+nicht besetzt und $reservation>-1$ heisst besetzt. Oldlayer gibt den Zug des
+letzten Durchlaufes an. Layer gibt dementsprechend den Zug des aktuellen
+Durchlaufes an. Size gibt die Menge an Paketen an, die es in der Welt gibt.
+ID gibt das Paket des aktuellen Durchlaufes an. Clearold gibt an, ob das Paket
+im vorherigen Schritt kein Feld gefunden hat. Jetzt wiederholt der Algorithmus
+die Suche solange, bis er für alle Felder eine Lösung gefunden hat
+($i<length*size$). Das heisst, i gibt auch an, wieviele Pakete wieviele
+Schritte gefunden haben. Das kann man jetzt nutzen, um daraus das Paket
+abzuleiten, welches gerade eines Feldes bedarf und bei welchem Zug man ist. Wenn
+man jetzt einen Zug vorwärts gegangen ist($oldlayer<layer$), dann wird eine neue
+Priorisierung der Pakete vorgenommen. Falls schon eine Priorisierung für den Zug
+vorhanden ist, wird die alte überschrieben. Die beiden while Schleifen danach
+dienen zum Auffüllen der skips- und reservation-Liste. Falls im vorherigen Zug
+kein Feld für das Paket gefunden wurde, muss das aktuelle Paket ja umplanen.
+Deshalb wird der Platz in der Reservation-Table freigeräumt(clearold()) und das
+Paket einen Zug zurückgesetzt, da die Pakete, falls sie ein Feld gefunden haben,
+sofort auf dieses Feld gehen.
+\begin{lstlisting}
+private void clearpackage(Package curentpackage
+		,AtomicInteger skips,int[][] reservation){
+	Point pos = curentpackage.pos;
+	reservation[pos.x][pos.y] = -1;
+	curentpackage.moveback(skips.get()-1);
+}
+\end{lstlisting}
+Der Algorithmus, der ein geeignetes Feld für ein Paket sucht, sieht
+folgendermaßen aus.
+\begin{lstlisting}
+private boolean solvepackage(Package curentpackage,AtomicInteger skips
+			,int remainingsteps,int[][] reservation){
+	Point pos = curentpackage.pos;
+	if(skips.get()<5){
+		curentpackage.move(skips.get());
+		try {
+			if(reservation[pos.x][pos.y]>-1||remainingsteps-
+					curentpackage.getDistance()<0){
+				curentpackage.moveback(skips.getAndIncrement());
+				return solvepackage(curentpackage,skips
+						,remainingsteps,reservation);
+			}
+		} catch (IndexOutOfBoundsException e) {
+			curentpackage.moveback(skips.getAndIncrement());
+			return solvepackage(curentpackage,skips,
+				remainingsteps,reservation);
+		}
+		reservation[pos.x][pos.y] = skips.getAndIncrement();
+		return true;
+	}else{
+		skips.set(0);
+		return false;
+	}
+}
+\end{lstlisting}
+Falls noch Richtungen ausprobiert werden können ($skips.get()<5$), gehe in diese
+Richtung (move) und schaue, ob dieses Feld reserviert ist
+($reservation[pos.x][pos.y]>-1$) oder man von diesem Feld in der begrenzten
+Schrittzahl das Ziel nicht erreichen kann
+($remainingsteps-curentpackage.getDistance()<0$). Falls ja, gehe zurück
+(moveback) und probiere eine andere Richtung (getAndIncrement). Falls es das
+Feld, auf dem das Paket ist (IndexOutOfBoundsException) gar nicht gibt, dann
+gehe wieder zurück (moveback) und probiere eine andere Richtung
+(getAndIncrement).
+Falls beide vorher gestellten Anforderungen nicht zutreffen, reserviere das
+Feld und sage, dass die Richtung ausprobiert worden ist (getAndIncrement) und
+sage, dass die Suche erfolgreich war (return true). Falls aber alle Richtungen
+ausprobiert worden sind, dann sage, dass das aktuelle Paket keine Richtung
+ausprobiert hat(skips.set(0)) und dass kein Feld gefunden werden konnte (return
+false).
+Jetzt zurück zu der Methode solve(). Falls jetzt also ein Feld für das aktuelle
+Paket gefunden werden konnte, dann schaue nach einem Feld für das nächste Paket
+(i++). Falls nicht, schaue nach einem anderen Feld(clearold = true) für das
+vorherige Paket(i--). Falls es kein vorheriges Feld gibt($i<0$), dann ist der
+Algorithmus an einem zu niedrigen Zuglimit gescheitert. Das heisst, erhöhe das
+Zuglimit(length++) und fange von vorn an(i=0). Der Rest des Algorithmus ist
+eigentlich nur die Umwandlung der Ergebnisse zum Abspeichern oder die
+Visualisierung dieser. Zudem werden alle Pakete an ihre Ursprungsposition
+zurückgesetzt.
+\subsection{WHCA}
+Bei dem WHCA-Algorithmus habe ich eine Node-Klasse- eingebaut. Diese ist eine
+Entry aus der Point-Klasse-, welche die Verschiebung auf der Raumachse angibt
+und einen Integer, der die Verschiebung auf der Zeitachse angibt. 
+\begin{lstlisting}
+public class Node extends SimpleEntry<Point,Integer>
+\end{lstlisting}
+Auch der WHCA-Algorithmus speichert die Pakete, geordnet
+nach der Distanz zum Ziel, in der packages-Array.
+\begin{lstlisting}
+private Package[] packages;
+\end{lstlisting}
+Diesmal wird aber die Sortierung nicht für jeden Zug in einer Liste gespeichert,
+weil der Algorithmus nur Zug für Zug vorwärts geht und deshalb die Sortierung
+der Pakete in den vorherigen Zügen unwichtig ist.
+\begin{lstlisting}
+@Override
+public Entry<int[][][], int[][][]> solve() {
+	LinkedList<int[][]> reservationlist = new LinkedList<int[][]>();
+	LinkedList<int[][]> movediagpackagelist = new LinkedList<int[][]>();
+	while(!Stream.of(packages).allMatch(i -> i.target.equals(i.pos))){
+		Entry<int[][],int[][]> result = plan();
+		if(result==null){
+			System.out.println("Faild");
+			return null;
+		}
+		reservationlist.add(result.getKey());
+		movediagpackagelist.add(result.getValue());
+		if(reservationlist.size()==100){
+			break;
+		}
+	}
+	int[][][] reservation = reservationlist.stream()
+		.toArray(int[][][]::new);
+	int[][][] movediaghouse = 
+		new int[reservationlist.size()][sizex][sizey];
+	int[][][] movediagpackage = movediagpackagelist.stream()
+		.toArray(int[][][]::new);
+	IntStream.iterate(movediagpackage.length-1,i -> i-1)
+		.limit(movediagpackage.length)
+		.forEach(m ->  Stream.of(packages)
+			.forEach(p -> {
+				p.moveback(movediagpackage[m][p.target.x][p.target.y]);
+				movediaghouse[m][p.pos.x][p.pos.y] = 
+					movediagpackage[m][p.target.x][p.target.y];
+			}));
+	return new SimpleEntry(movediaghouse,movediagpackage);
+}
+\end{lstlisting}
+Die reservationlist und die movediagpackagelist speichern nur Ergebnisse des
+Algorithmus zum späteren Visualisieren. Jetzt läuft der Algorithmus solange
+durch, bis die aktuelle Position aller Pakete mit ihrer Zielposition
+übereinstimmt.
+\begin{lstlisting}
+while(!Stream.of(packages).allMatch(i -> i.target.equals(i.pos)))
+\end{lstlisting}
+In jedem Durchlauf werden mit plan() der Weg für jedes Paket geplant und die
+Pakete bewegt. Falls plan() nichts zurückgibt, konnte in diesem Durchlauf kein
+Weg für alle Pakete gefunden werden. Das heisst, dass der Algorithmus abbrechen
+muss. Wenn aber ein Ergebnis zurückgegeben wird, wird dieses gespeichert. Wenn
+das Ergebnis zu lang wird ($reservationlist.size()==100$), dann bricht der
+Algorithmus ab, aber gibt ein Ergebnis zurück. Das ist ein Sicherheitsmaßnahme,
+damit das Ergebnis nicht übergroß wird und massenhaft Arbeitsspeicher besetzt.
+Der Rest des Algorithmus ist eigendlich nur Umwandlung der Ergebnisse
+zum Abspeichern oder Visualisieren. Kommen wir nun zu
+plan().
+\begin{lstlisting}
+public Entry<int[][],int[][]> plan(){
+	packages = Stream.of(packages)
+		.sorted((p1,p2) -> p2.getDistance()-p1.getDistance())
+		.toArray(Package[]::new);
+	int maxdistance = (int)Math.floor(packages[0].getDistance());
+	int[][][] reservation = new int[maxdistance][sizex][sizey];
+	IntStream.range(0,maxdistance).parallel()
+		.forEach(l -> IntStream.range(0,sizex)
+			.forEach(x -> IntStream.range(0,sizey)
+				.forEach(y -> reservation[l][x][y] = -1)));
+	int[][][] movediagpackage = new int[maxdistance][sizex][sizey];
+	for(int i=0;i<packages.length;i++){
+		if(!findPath(maxdistance,1,reservation,movediagpackage,packages[i])){
+			if(i==packages.length-1){
+				IntStream.range(0,i)
+					.forEach(n -> 
+						packages[n].moveback(
+							movediagpackage[0]
+							[packages[n].target.x]
+							[packages[n].target.y]));
+				return null;
+			}
+			//Hoeher Priorisieren
+			Package p = packages[i];
+			packages[i] = packages[i+1];
+			packages[i+1] = p;
+			//Pakete auf Ursprung zuruecksetzen
+			for(int n=i-1;n>=0;n--){
+				packages[i].moveback(movediagpackage[0]
+						[packages[i].target.x]
+						[packages[i].target.y]);
+			}
+			//Reservation Table Leren und Paket Bewegung zuruecksetzen
+			IntStream.range(0,maxdistance).parallel()
+				.forEach(l -> IntStream.range(0,sizex)
+					.forEach(x -> IntStream.range(0,sizey)
+						.peek(y -> 
+							movediagpackage[l][x][y] = 0)
+						.forEach(y -> 
+							reservation[l][x][y] = -1)));
+			//Neustarten
+			i = 0;
+		}
+	}
+	return new SimpleEntry(reservation[0],movediagpackage[0]);
+}
+\end{lstlisting}
+Als erstes werden alle Pakete nach ihrer Distanz zum Zielfeld geordnet. Dann
+wird die Menge an Schritten festgelegt, die vorausgeplant werden. Das ist die
+Distanz des ersten Paketes unserer sortierten Liste. Dementspechend größ ist
+dann auch die Reservation-Table. -1 heist hier auch nicht reserviert. In
+movediagpackage werden nur die Bewegungen der Pakete für die
+Visualisierung und das Abspeichern festgehalten. Mit findPath() wird dann ein
+Weg für jedes Paket gesucht und das Paket auch bewegt. In jedem Schritt bewegen
+sich alle Pakete aber nur einen Schritt, um den optimalsten Weg zu finden. Falls
+ein Paket keinen Weg findet, wird dieses höher priorisiert, die Pakete auf
+ihren Ursprung zurückgesetzt, die Reservation-Table geleert, die Bewegung der
+Pakete zurückgesetzt und der Algorithmus neugestartet. Falls aber das erste
+Paket keinen Weg findet ($i==packages.length-1$), dann gibt es kein Ergebnis
+und die Pakete werden auf ihren Ursprung zurückgesetzt.
+\begin{lstlisting}
+public boolean findPath(int W,int K,int[][][] reservation
+		,int[][][] movediagpackage,Package currentpackage){
+	PriorityQueue<Node> openlist = new PriorityQueue<Node>((n1,n2) -> 
+		n1.getCost(currentpackage.target)-n2.getCost(currentpackage.target));
+	HashMap<Node,LinkedList<Node>> graph = new HashMap();
+	openlist.add(new Node(currentpackage.pos,-1));
+	do{
+		Node current = openlist.poll();
+		if(current.getMove()==W-1){
+			Node[] path = new Node[W+1];
+			findPathHelper(graph,current,path,W,currentpackage.target);
+			IntStream.range(0,path.length-1).parallel()
+				.forEach(i -> {
+					int dir = path[i].getDir(path[i+1]);
+					reservation[i][path[i+1].getPosX()]
+						[path[i+1].getPosY()] = dir;
+					movediagpackage[i][currentpackage.target.x]
+						[currentpackage.target.y] = dir;
+				});
+			IntStream.range(0,K)
+					.forEach(i -> currentpackage.pos 
+						= path[i+1].getPos());
+			return true;
+		}
+		IntStream.range(0,5)
+			.mapToObj(i -> new Node(current,4-i,1))
+			.filter(i -> {
+				try{
+					return reservation[i.getMove()]
+						[i.getPosX()][i.getPosY()]==-1;
+				}catch(Exception e){
+					return false;
+				}
+			}).forEach(i -> {
+				if(!graph.containsKey(i)){
+					graph.put(i,new LinkedList());
+				}
+				graph.get(i).add(current);
+				openlist.add(i);
+			});
+	}while(!openlist.isEmpty());
+	return false;
+}
+\end{lstlisting}
+Dieser Algorithmus ist eine Implementierung des A*-Algorithmus, welche aber die
+Zeit beachtet. Das heisst, dass auch Warten und Zurückgehen als Wegoptionen da
+sind und was noch viel wichtiger ist, dass alle Pakete auf dynamische
+Veränderungen der Umgebung reagieren, da sich die anderen
+Pakete ja als Hindernisse bewegen. Die open-List ist eine PriorityQueue, was
+auch sinvoll ist, da ich da das Paket mit den niedrigsten Kosten einfach mit
+poll() entfernen kann und Elemente, die ich hinzufüge, sich direkt in die
+Listensortierung einordnen. Als closed-List habe ich einen gerichteten
+Graphen(graph), wo jeder Knoten weiß, von welchem untersuchten Knoten man den
+erstgenannten Knoten erreicht. Jetzt fügt man das Startfeld hinzu. Solange jetzt
+die open-List nicht leer ist, also es andere Bewegungsmöglichkeiten für
+ein Paket gibt, oder anders gesagt, es nicht eingeschlossen ist, soll das erste
+Element aus der open-List entfernt werden.
+Per getMove() ermittelt man, wieviele Züge man braucht, um dieses Feld zu
+erreichen. Falls dieser Wert die Grenze an Schritten, die vorausgerechnet
+werden sollen, noch nicht erreicht hat, werden die umliegenden Felder zur
+open-List hinzugefügt und gesagt, dass diese von dem aktuellen Feld
+erreichbar sind (das wird also zum Graph hinzugefügt).
+\begin{lstlisting}
+public Node(Node old,int dir,int movedir)
+\end{lstlisting}
+Das Ermitteln der Nachbarfelder wird durch den oben genannten Konstruktor
+erreicht. Dieser nimmt eine alte Node(old) und verschiebt diese in
+eine Richtung(dir) und das verbraucht ein Menge(movedir) Zeit. Hier wird
+eine Zeiteinheit verbraucht, da ein Paket genau einen Zug braucht, um sich von
+Haus A zu Haus B zu bewegen.
+\begin{lstlisting}
+public void findPathHelper(HashMap<Node,LinkedList<Node>> graph
+		,Node current,Node[] path,int n,Point target){
+	path[n] = current;
+	try{
+		LinkedList<Node> conected = graph.get(current);
+		int max = conected.stream().mapToInt(i -> i.getCost(target))
+			.max()
+			.getAsInt();
+		Node[] nodes = conected.stream().filter(i -> i.getCost(target)==max)
+			.toArray(Node[]::new);
+		findPathHelper(graph,nodes[random.nextInt(nodes.length)],
+				path,n-1,target);
+	}catch(Exception e){}
+}
+\end{lstlisting}
+Falls aber der mit getMove() ermittelte Wert die
+Grenze an Schritten, die vorausgerechnet werden sollen, erreicht hat, wird der
+Weg rückwärts durch den Graphen zurückverfolgt, indem immer von dem aktuellen
+Knoten der verbundene Knoten ausgewählt wird, der die geringsten Kosten hat.
+Falls das mehrere sind, wird ein zufälliger Knoten von diesen Knoten ausgewählt.
+Aus dem daraus resultierenden Weg wird die Bewegung der Pakete errechnet und ein
+Zug von dem Paket ausgeführt, da K = 1 ist, damit man in jedem Zug die
+Priorisierung aktualisieren kann und dadurch eine höhere Chance erhält, dass
+eine Lösung gefunden wird.
+\subsection{Bubble}
+Nachdem ich den WHCA-Algorithmus implementiert hatte, habe ich bemerkt, dass
+dieser nicht das Problem von Amacity lösen konnte und die anderen Cooperative-A*
+dies vermutlich auch nicht schaffen würden, da diese Algorithmen trotz höherer
+Priorisierung bestimmter Pakete, die eingeschlossen wurden, auch immer wieder
+Pakete mit niedrigerer Priorisierung eingeschlossen wurden. Es entstanden
+Kreisläufe der Umpriorisierung, welche nicht nur Zeit und Rechenleistung raubten
+sondern auch meine Geduld. Ich dachte also nach und kam darauf, dass Bubblesort
+ja Elemente so ähnlich sortiert, wie es in diesem Problem gefordert ist. Nämlich
+durch Tauschen von Nachbarn. Ich versuchte das Prinzip auf dieses Problem zu
+übertragen und werde hier meine Implementierung erläutern.
+Bei diesem Algorithmus werden die Pakete nicht nach ihrem Ziel sondern nach
+ihrer aktuellen Position angeordnet, allerdings wird, wenn zwei Pakete getauscht
+haben, nicht pos von diesen Paketen geändert, sondern nur die Anordnung in dem
+Array. Das hat den Vorteil, dass man nach dem Lösen nicht alle Pakete
+zurücksetzen muss, damit keine Seiteneffekte entstehen.
+\begin{lstlisting}
+private Package[][] packages;
+\end{lstlisting}
+Im Konstruktor werden die nach den Zielen angeordneten Pakete in eine neue
+Array nach ihrer aktuellen Position eingeordnet.
+\begin{lstlisting}
+this.packages = new Package[sizex][sizey];
+Stream.of(packages).flatMap(Stream::of).parallel()
+	.forEach(p -> this.packages[p.pos.x][p.pos.y] = p);
+\end{lstlisting}
+Kommen wir nun zum eigentlichen Algorithmus.
+\begin{lstlisting}
+@Override
+public Entry<int[][][], int[][][]> solve() {
+	LinkedList<int[][]> movediaghouselist = new LinkedList();
+	LinkedList<int[][]> movediagpackagelist = new LinkedList();
+	
+	int swapcount = 1;
+	while(swapcount>0){
+		movediaghouselist.add(new int[sizex][sizey]);
+		movediagpackagelist.add(new int[sizex][sizey]);
+		BitSet used = new BitSet(sizex*sizey);
+		swapcount = (int)IntStream.range(0,sizex).parallel()
+			.mapToObj(x -> IntStream.range(0,sizey)
+				.mapToObj(y -> IntStream.range(0,2).boxed()
+					.filter(d -> shouldswap(x,y,d))
+					.map(d -> generateswap(x,y,d)))
+				.flatMap(i -> i))
+			.flatMap(i -> i).sequential()
+			.sorted((s1,s2) -> swapEfficiency(s2)-swapEfficiency(s1))
+			.filter(s -> (!used.get(mapPointToInt(s.getKey())))
+				&&(!used.get(mapPointToInt(s.getValue()))))
+			.peek(s -> used.set(mapPointToInt(s.getKey())))
+			.peek(s -> used.set(mapPointToInt(s.getValue())))
+			.peek(s -> swap(s,movediaghouselist.getLast()
+				,movediagpackagelist.getLast()))
+			.count();
+		System.out.println(movediaghouselist.size());
+	}
+	
+	movediaghouselist.removeLast();
+	movediagpackagelist.removeLast();
+	
+	movediaghouselist.add(new int[sizex][sizey]);
+	movediagpackagelist.add(new int[sizex][sizey]);
+	BitSet used = new BitSet(sizex*sizey);
+	IntStream.range(0,sizex).parallel()
+		.mapToObj(x -> IntStream.range(0,sizey)
+			.mapToObj(y -> IntStream.range(0,2)
+				.filter(d -> canswap(x,y,d))
+				.mapToObj(d -> generateswap(x,y,d)))
+			.flatMap(i -> i))
+		.flatMap(i -> i).sequential()
+		.filter(s -> getmaxswapdistance(s)>1)
+		.filter(s -> getfutureswapdistancesum(s)==2)
+		.filter(s -> (!used.get(mapPointToInt(s.getKey())))
+			&&(!used.get(mapPointToInt(s.getValue()))))
+		.peek(s -> used.set(mapPointToInt(s.getKey())))
+		.peek(s -> used.set(mapPointToInt(s.getValue())))
+		.forEach(s -> swap(s,movediaghouselist.getLast()
+			,movediagpackagelist.getLast()));
+	
+	movediaghouselist.add(new int[sizex][sizey]);
+	movediagpackagelist.add(new int[sizex][sizey]);
+	BitSet chained = new BitSet(sizex*sizey);
+	IntStream.range(0,sizex).parallel()
+		.forEach(x -> IntStream.range(0,sizey)
+			.filter(y -> !chained.get(y*sizex+x))
+			.mapToObj(y -> new Point(x,y))
+			.forEach(p -> dochain(p,p,packages[p.x][p.y]
+				,chained,movediaghouselist.getLast()
+				,movediagpackagelist.getLast())));
+	
+	int[][][] movediaghouse = movediaghouselist.stream()
+		.toArray(int[][][]::new);
+	int[][][] movediagpackage = movediagpackagelist.stream()
+		.toArray(int[][][]::new);
+	return new SimpleEntry(movediaghouse,movediagpackage);
+}
+\end{lstlisting}
+In movediaghouselist, movediaghouse, movediagpackagelist und
+movediagpackage wird nur die Bewegung der Pakete gespeichert. Sie sind nicht
+für den Lösungsprozess relevant. Der Algorithmus braucht mehrere Durchläufe, um
+das Problem zu lösen. Swapcount gibt an, wieviele Täusche in einem Durchlauf
+ausgeführt wurden. Der Algorithmus läuft, solange Pakete getauscht
+werden ($swapcount>0$). Used ist ein Bitset, welches angibt, welche Pakete schon
+bewegt worden sind.
+Die Positionen der Pakete zu den Positionen der Bits werden mit der Methode
+mapPointToInt() umgewandelt.
+\begin{lstlisting}
+private int mapPointToInt(Point pos)
+\end{lstlisting}
+In jedem Durchlauf wird für jedes Paket geschaut, ob es sinnvoll ist, es mit
+einem oder mehreren Nachbarn zu tauschen. X und Y stehen im IntStream für die
+X- und Y-Achse. D steht für die Richtung. Es wird nur nach zwei Richtungen
+gefragt, da wenn z.B. das Paket (0,0) mit Paket (0,1) tauschen möchte, sich das
+Paket (0,1) nicht fragen braucht, ob es mit Paket(0,0) tauschen sollte. 0 als
+Richtung besagt, dass das aktuelle Paket mit dem Paket rechts neben dem
+aktuellem Paket tauschen soll. 1 als Richtung besagt, dass das aktuelle Paket
+mit dem Paket unter dem aktuellem Paket tauschen soll.
+\begin{lstlisting}
+private boolean shouldswap(int x,int y,int dir){
+	try{
+		switch (dir) {
+		case 0:
+			return packages[x][y].target.x>packages[x+1][y].target.x;
+		case 1:
+			return packages[x][y].target.y>packages[x][y+1].target.y;
+		}
+		return false;
+	}catch(Exception e){
+		return false;
+	}
+}
+\end{lstlisting}
+Mit shouldswap() wird gefragt, ob zwei Paket, miteinander tauschen sollten. Wie
+auch bei Bubblesort wird hier gefragt, ob die Zielposition auf der X- oder Y-
+Achse des rechten oder unteren Paketes kleiner ist als die Zielposition des
+linken oder oberen Paketes. Falls das so ist, werden mit
+generateswap() die Pakete die tauschen sollen, in ein Entry geschrieben und
+diese in den IntStream gemapt.
+\begin{lstlisting}
+private Entry<Point,Point> generateswap(int x,int y,int dir){
+	switch (dir) {
+	case 0:
+		return new SimpleEntry(new Point(x,y),new Point(x+1,y));
+	case 1:
+		return new SimpleEntry(new Point(x,y),new Point(x,y+1));
+	}
+	return null;
+}
+\end{lstlisting}
+Nach zwei mal flatmapen des Streams werden die Täusche nach ihrer
+Tauscheffizienz sortiert. Diese wird durch swapEfficiency() ermittelt.
+\begin{lstlisting}
+private int swapEfficiency(Entry<Point,Point> swap){
+	if(swap.getKey().x<swap.getValue().x){
+		return getPackage(swap.getKey()).target.x-
+			getPackage(swap.getValue()).target.x;
+	}else if(swap.getKey().x>swap.getValue().x){
+		return getPackage(swap.getValue()).target.x-
+			getPackage(swap.getKey()).target.x;
+	}else if(swap.getKey().y<swap.getValue().y){
+		return getPackage(swap.getKey()).target.y-
+			getPackage(swap.getValue()).target.y;
+	}else if(swap.getKey().y>swap.getValue().y){
+		return getPackage(swap.getValue()).target.y-
+			getPackage(swap.getKey()).target.y;
+	}
+	return 0;
+}
+\end{lstlisting}
+Wenn die Zielpositionen auf der X- oder Y-Achse weiter auseinander liegen, dann
+müssen beide Paket, weiter in diese Richtung reisen und somit werden diese
+bevorteilt, damit diese sich schneller fortbewegen als Pakete, die fast am Ziel
+sind. Danach werden alle Täusche durchgeführt, insofern nicht Pakete, die vorher
+in Täusche involviert waren, bewegt werden. Dies wird mit dem used BitSet
+überprüft, indem jeder Tausch vor dem Tauschen eingetragen wird und davor noch
+gepüft wird, ob die Bits an den Stellen der involvierten Pakete nicht gesetzt
+sind. Mit swap() werden dann endlich die Pakete getauscht.
+\begin{lstlisting}
+private void swap(Entry<Point,Point> swap,int[][] movediaghouse,int[][] movediagpackage){
+		if(swap.getKey().x<swap.getValue().x){
+			movediaghouse[swap.getKey().x][swap.getKey().y] = 
+				Package.Right;
+			movediaghouse[swap.getValue().x][swap.getValue().y] = 
+				Package.Left;
+			movediagpackage[getPackage(swap.getKey()).target.x]
+				[getPackage(swap.getKey()).target.y] = 
+					Package.Right;
+			movediagpackage[getPackage(swap.getValue()).target.x]
+				[getPackage(swap.getValue()).target.y] = 
+					Package.Left;
+		}else if(swap.getKey().x>swap.getValue().x){
+			movediaghouse[swap.getKey().x][swap.getKey().y] = 
+				Package.Left;
+			movediaghouse[swap.getValue().x][swap.getValue().y] = 
+				Package.Right;
+			movediagpackage[getPackage(swap.getKey()).target.x]
+				[getPackage(swap.getKey()).target.y] = 
+					Package.Left;
+			movediagpackage[getPackage(swap.getValue()).target.x]
+				[getPackage(swap.getValue()).target.y] = 
+					Package.Right;
+		}else if(swap.getKey().y<swap.getValue().y){
+			movediaghouse[swap.getKey().x][swap.getKey().y] = 
+				Package.Down;
+			movediaghouse[swap.getValue().x][swap.getValue().y] = 
+				Package.UP;
+			movediagpackage[getPackage(swap.getKey()).target.x]
+				[getPackage(swap.getKey()).target.y] = 
+					Package.Down;
+			movediagpackage[getPackage(swap.getValue()).target.x]
+				[getPackage(swap.getValue()).target.y] = 
+					Package.UP;
+		}else if(swap.getKey().y>swap.getValue().y){
+			movediaghouse[swap.getKey().x][swap.getKey().y] = 
+				Package.UP;
+			movediaghouse[swap.getValue().x][swap.getValue().y] = 
+				Package.Down;
+			movediagpackage[getPackage(swap.getKey()).target.x]
+				[getPackage(swap.getKey()).target.y] = 
+					Package.UP;
+			movediagpackage[getPackage(swap.getValue()).target.x]
+				[getPackage(swap.getValue()).target.y] = 
+					Package.Down;
+		}
+		Package p = packages[swap.getKey().x][swap.getKey().y];
+		packages[swap.getKey().x][swap.getKey().y] = 
+			packages[swap.getValue().x][swap.getValue().y];
+		packages[swap.getValue().x][swap.getValue().y] = p;
+	}
+\end{lstlisting}
+Eigendlich sind nur die letzten 4 Zeilen der Tausch an sich. Der Rest ist nur
+das Verfolgen der Bewegung der Pakete. Nachdem ich jetzt diesen Algorithmus
+ausgeführt habe, habe ich gemerkt, dass der Algorithmus gar nicht alle Pakete
+an ihr Ziel bringt. Danach habe ich aber auch bemerkt, dass es nur noch zwei
+Schritte bedarf, das Problem zu lösen.
+Diese Schritte sind, dafür zu sorgen, dass alle Pakete entweder neben ihrem Ziel
+oder an ihrem Ziel sind und alle Pakete in einem Zug an ihr Ziel
+gebracht werden können.
+Die Pakete, die nicht neben ihrem Ziel stehen, sind 2 Felder vor ihrem Ziel
+entfernt. Als erstes werden alle Täusche, die moglich sind, generiert. Mit
+canswap() wird geprüft, ob ein Tausch möglich ist oder nicht.
+\begin{lstlisting}
+private boolean canswap(int x,int y,int dir){
+	switch (dir) {
+	case 0:
+		return (x+1)<sizex;
+	case 1:
+		return (y+1)<sizey;
+	}
+	return false;
+}
+\end{lstlisting}
+Wenn nämlich das Feld rechts neben oder unter dem aktuellen Feld nicht in
+der Welt ist, dann kann dieses natürlich nicht, mit diesem tauschen. Wenn jetzt
+die maximale Distanz eines im Tausch involvierten Feldes gößer als 1 ist
+($getmaxswapdistance(s)>1$) und die Summe der zukünftigen Distanz gleich 2 ist
+($getfutureswapdistancesum(s)==2$), dann müssen beide im Tausch involvierten
+Pakete durch die vorherige Sortierung neben ihrem Zielfeld stehen.
+\begin{lstlisting}
+private int getmaxswapdistance(Entry<Point,Point> swap){
+	return Math.max(getPackageDistance(swap.getKey()),
+		getPackageDistance(swap.getValue()));
+}
+\end{lstlisting}
+\begin{lstlisting}
+private int getPackageDistance(Point pos){
+	return Math.abs(getPackage(pos).target.x-pos.x)+
+		Math.abs(getPackage(pos).target.y-pos.y);
+}
+\end{lstlisting}
+\begin{lstlisting}
+private int getfutureswapdistancesum(Entry<Point,Point> swap){
+	return getFuturePackageDistance(swap.getKey(),swap.getValue())+
+		getFuturePackageDistance(swap.getValue(),swap.getKey());
+}
+\end{lstlisting}
+\begin{lstlisting}
+private int getFuturePackageDistance(Point current,Point next){
+	return Math.abs(getPackage(current).target.x-next.x)+
+		Math.abs(getPackage(current).target.y-next.y);
+}
+\end{lstlisting}
+Getfutureswapdistancesum() tut so, als ob die beiden Pakete schon vertauscht
+wurden und gibt für das eine Paket als nächste Position die Position des
+anderen Paketes an und umgekehrt. Danach werden nochmal alle Pakete
+durchgegangen und die Pakete, die noch nicht an ihrem Ziel und noch nicht bewegt
+worden sind, werden durch die rekursive Funktion dochain() an ihr Ziel gebracht.
+Das BitSet chained kümmert sich wie used darum, dass ein Paket nicht zweimal
+bewegt wird.
+Dochain() bringt auch die Pakete an ihr Ziel, die auf dem Feld sind, auf welchem
+das aktuelle Paket ist.
+\begin{lstlisting}
+private void dochain(Point orgin,Point curentpos,Package curent
+		,BitSet chained,int[][] movediaghouse,int[][] movediagpackage){
+	chained.set(mapPointToInt(curentpos));
+	Point nextpos = curent.target;
+	int dir = getDir(curentpos,nextpos);
+	movediaghouse[curentpos.x][curentpos.y] = dir;
+	movediagpackage[nextpos.x][nextpos.y] = dir;
+	Package next = getPackage(curent.target);
+	packages[curent.target.x][curent.target.y] = curent;
+	if(!orgin.equals(nextpos)){
+		dochain(orgin,nextpos,next,chained,movediaghouse,movediagpackage);
+	}
+}
+\end{lstlisting}
+GetDir gibt nur die Richtung, in die sich die Pakete bewegen, zurück. Als erstes
+wird das aktuelle Paket in dem BitSet chained markiert. Dann wird die
+Zielposition des aktuellen Packtes gespeichert (nextpos). Das Paket an der
+Zielposition des aktuellen Paketes wird gespeichert (next), dann das aktuelle
+Paket auf dieses Feld verschoben und die Funktion mit dem gespeicherten Paket an
+der Zielposition des aktuellen Paketes reinkarniert. Der Rest des Algorithmus
+ist wie bei den anderen Algorithmen nur noch Umwandlung der Ergebnisse.
+\subsection{Global}
+Dieser Algorithmus übernimmt ziemlich viel von Bubble, hier geht es aber mehr
+um den individuellen Vorteil jedes Paketes, der sich aus der Distanz
+berechnet.
+Er arbeitet wie Bubble mit dem Tauschen von Paketen und dem Gewichten dieser
+Täusche. Wie auch in Bubble werden hier die Pakete in packages nach ihrer
+aktuellen Position angeordnet.
+\begin{lstlisting}
+private Package[][] packages;
+\end{lstlisting}
+Widmen wir uns also dem Algorithmus.
+\begin{lstlisting}
+@Override
+public Entry<int[][][], int[][][]> solve() {
+	LinkedList<int[][]> movediaghouselist = new LinkedList();
+	LinkedList<int[][]> movediagpackagelist = new LinkedList();
+	
+	int swapcount = 1;
+	boolean cycle = false;
+	while(swapcount>0&&!cycle){
+		movediaghouselist.add(new int[sizex][sizey]);
+		movediagpackagelist.add(new int[sizex][sizey]);
+		BitSet used = new BitSet(sizex*sizey);
+		swapcount = (int)IntStream.range(0,sizex).parallel()
+			.mapToObj(x -> IntStream.range(0,sizey)
+				.mapToObj(y -> IntStream.range(0,2)
+					.filter(d -> canswap(x,y,d))
+					.mapToObj(d -> generateswap(x,y,d))
+					.filter(s -> swapEfficiency(s)>0))
+				.flatMap(i -> i))
+			.flatMap(i -> i).sequential()
+			.sorted((s1,s2) -> swapEfficiency(s2)-swapEfficiency(s1))
+			.map(s -> new SimpleEntry<Point,Point>(s.getKey().getKey(),
+				s.getValue().getKey()))
+			.filter(s -> (!used.get(mapPointToInt(s.getKey())))&&
+				(!used.get(mapPointToInt(s.getValue()))))
+			.peek(s -> used.set(mapPointToInt(s.getKey())))
+			.peek(s -> used.set(mapPointToInt(s.getValue())))
+			.peek(s -> swap(s,movediaghouselist.getLast(),
+				movediagpackagelist.getLast()))
+			.count();
+		if(movediaghouselist.size()>1){
+			int[][] last = movediaghouselist.pollLast();
+			int[][] bevorlast = movediaghouselist.getLast();
+			cycle = IntStream.range(0,sizex).parallel()
+				.allMatch(x -> IntStream.range(0,sizey)
+					.allMatch(y -> last[x][y]==bevorlast[x][y]));
+			movediaghouselist.add(last);	
+		}
+		System.out.println(movediaghouselist.size());
+	}
+	if(cycle){
+		movediaghouselist.add(new int[sizex][sizey]);
+		movediagpackagelist.add(new int[sizex][sizey]);
+		BitSet used = new BitSet(sizex*sizey);
+		IntStream.range(0,sizex).parallel()
+				.mapToObj(x -> IntStream.range(0,sizey)
+						.mapToObj(y -> IntStream.range(0,2)
+								.filter(d -> 
+								canswap(x,y,d))
+								.mapToObj(d -> 
+								generateswap(x,y,d)))
+						.flatMap(i -> i))
+				.flatMap(i -> i).sequential()
+				.map(s -> new SimpleEntry<Point,Point>(
+					s.getKey().getKey(),
+					s.getValue().getKey()))
+				.filter(s -> getmaxswapdistance(s)>1)
+				.filter(s -> getfutureswapdistancesum(s)==2)
+				.filter(s -> (!used.get(mapPointToInt(s.getKey())))&&
+					(!used.get(mapPointToInt(s.getValue()))))
+				.peek(s -> used.set(mapPointToInt(s.getKey())))
+				.peek(s -> used.set(mapPointToInt(s.getValue())))
+				.forEach(s -> swap(s,movediaghouselist.getLast(),
+					movediagpackagelist.getLast()));
+	}
+	if(cycle){
+		movediaghouselist.add(new int[sizex][sizey]);
+		movediagpackagelist.add(new int[sizex][sizey]);
+		BitSet chained = new BitSet(sizex*sizey);
+		IntStream.range(0,sizex).parallel()
+				.forEach(x -> IntStream.range(0,sizey)
+						.filter(y -> !chained.get(y*sizex+x))
+						.mapToObj(y -> new Point(x,y))
+						.forEach(p -> dochain(p,p,
+							packages[p.x][p.y],
+							chained,
+							movediaghouselist.getLast(),
+							movediagpackagelist.getLast())));
+	}
+	int[][][] movediaghouse = movediaghouselist.stream()
+		.toArray(int[][][]::new);
+	int[][][] movediagpackage = movediagpackagelist.stream()
+		.toArray(int[][][]::new);
+	return new SimpleEntry(movediaghouse,movediagpackage);
+}
+\end{lstlisting}
+Wie auch in Bubble ist movediaghouselist, movediaghouse, movediagpackagelist und
+movediagpackage nicht für die Funktion des Algorithmus wichtig. Zudem zählt
+dieser Algorithmus auch die Anzahl an Täuschen und bricht ab, wenn kein Paket
+mehr bewegt wird. Dieser Algorithmus verfängt sich aber auch in Schleifen. Ob
+sich ein Schritt wiederholt hat, wird in cycle gespeichert. In used sind wieder
+die schon bewegten Pakete gespeichert. Jetzt werden alle Pakete durchgegangen
+und die Täusche mit den Nachbarn generiert. 
+\begin{lstlisting}
+private Entry<Entry<Point,Integer>,Entry<Point,Integer>> 
+		generateswap(int x,int y,int dir){
+	Point p1 = null;
+	Point p2 = null;
+	switch (dir) {
+	case 0:
+		p1 = new Point(x,y);
+		p2 = new Point(x+1,y);
+		break;
+	case 1:
+		p1 = new Point(x,y);
+		p2 = new Point(x,y+1);
+		break;
+	}
+	return new SimpleEntry(new SimpleEntry(p1,getAdvantage(p1,p2,dir)),
+		new SimpleEntry(p2,getAdvantage(p2,p1,dir)));
+}
+\end{lstlisting}
+Und hier liegt der Unterschied, denn hier wird zu den Positionen der im Tausch
+involvierten Pakete auch ihr individueller Vorteil gespeichert.
+\begin{lstlisting}
+private int getAdvantage(Point p1,Point p2,int dir){
+	switch (dir) {
+	case 0:
+		return (getPackage(p1).target.x-p1.x)*(p2.x-p1.x);
+	case 1:
+		return (getPackage(p1).target.y-p1.y)*(p2.y-p1.y);
+	}
+	return -1;
+}
+\end{lstlisting}
+Dieser individuelle Vorteil berrechnet sich aus der Distanz auf der X- oder
+Y-Achse, der je nach Bewegung prositiv oder negativ ist. Wenn sich das Paket
+mit dem Tausch vom Ziel entfernt, ist der Vorteil dieses Paketes negativ. Falls
+sich das Paket aber zum Ziel hinbewegt, ist der Vorteil positiv. 
+\begin{lstlisting}
+private int swapEfficiency(
+		Entry<Entry<Point,Integer>,Entry<Point,Integer>> swap){
+	return swap.getKey().getValue()+swap.getValue().getValue();
+}
+\end{lstlisting}
+Wenn jetzt die Summe des Vorteils der involvierten Pakete größer als 0 ist
+($swapEfficiency(s)>0$), dann ist der Tausch effizient. Diese Effizienz wird in
+swapEfficiency() berechnet. Jetzt werden nur noch die Täusche nach ihrer Summe
+des Vorteils der involvierten Pakete sortiert. Dann wird nur noch der
+individuelle Vorteil der Pakete aus den Täuschen durch mappen des Streams
+entfernt, da dieser danach nicht mehr gebraucht wird. Alles was danach passiert,
+ist identisch mit dem Bubble Algorithmus.
+\subsection{Zusammenfassung}
+Bruteforce war von Anfang an zum Scheitern verurteilt. Das aber WHCA so
+schlecht performed hat, hat mich dann schon ziemlich enttäuscht. Aber
+schlussendlich habe ich mit Bubble und Global einen Algorithmus gefunden, der
+sowohl performant ist und eine Lösung für Amacity ausgibt.
+\section{Beispiele}
+Die Beipiele liegen im Ordner ``Mißglückte\_Drohnenlieferung/res/'' als .txt
+Datei. Die Beispiele der Website liegen auch hier (mit Orginalnamen). Die
+Welten können in meinem Programm unter Datei/Open und die Lösungen der
+Algorithmen können unter Datei/Open Solve geöffnet werden. Über Datei/Open Solve
+können auch Lösungen von Anderen geöffnet werden.
+Falls Sie die Algorithmen live in Action sehen wollen, können sie das unter dem
+Menüpunkt Analyse. Der Bruteforce und der WHCA-Algorithmus konnten leider keine
+Ergebnisse für Amacity liefern, deshalb sind auch keine Ausgaben dieser
+Algorithmen vorhanden. Und natürlich gibt mein Programm alle Lösungen
+animiert wieder, sodass ein Verfolgen des Lösungsprozesses gut möglich ist.
+\section{JavaDoc}
+Bei Fragen gibt es ein JavaDoc in dem
+``Mißglückte\_Drohnenlieferung/doc/'' Ordner.
+\newpage
+\section{Quellen}
+Ich habe Information zu den CA, HCA, WHCA und WHCA-CO Algorithmen aus folgenden
+Quellen bezogen.
+\begin{lstlisting}
+David, Silver: Cooperative Pathfinding.
+http://www0.cs.ucl.ac.uk/staff/D.Silver/web/Applications_files/coop-path-AIWisdom.pdf
+(20.3.16)
+\end{lstlisting}
+\begin{lstlisting}
+David, Silver: Cooperative Pathfinding
+https://www.aaai.org/Papers/AIIDE/2005/AIIDE05-020.pdf (23.3.16)
+\end{lstlisting}
+\begin{lstlisting}
+Zahy Bnaya and Ariel Felner: Conflict-Oriented  Windowed  Hierarchical 
+Cooperative  A*. http://www.bgu.ac.il/~felner/2014/COWA6p.pdf (25.3.16)
+\end{lstlisting}
+
+\end{document}

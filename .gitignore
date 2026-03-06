@@ -1,0 +1,26 @@
+# IDE and Editor
+.idea/
+.metadata/
+.recommenders/
+.settings/
+.classpath
+.project
+.texlipse
+
+# Java Build Artifacts
+bin/
+*.class
+*.jar
+doc/
+
+# LaTeX Build Artifacts
+*.synctex.gz
+*.aux
+*.log
+tmp/
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*~

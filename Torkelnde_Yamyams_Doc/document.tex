@@ -1,0 +1,491 @@
+%%This is a very basic article template.
+%%There is just one section and two subsections.
+\documentclass{article}
+
+\author{Philipp Haustein (Teilnahme-id: 6257)}
+
+\usepackage[utf8]{inputenc}
+\usepackage[german]{babel} 
+\usepackage{listings}
+\usepackage{color}
+\usepackage{graphicx}
+\usepackage{forloop}
+\usepackage[total={15.75cm,25.5cm},
+top=1.6cm, left=2cm, includeheadfoot,
+headsep=2\baselineskip, headheight=2\baselineskip,
+footskip=2\baselineskip]{geometry} 
+\usepackage{scrpage2}
+\pagestyle{scrheadings}
+
+\ihead{Teilnahme-id: 6257}
+\chead{Philipp, Haustein}
+\ohead{\pagemark}
+\cfoot{\pagemark}
+
+\DeclareGraphicsExtensions{.pdf,.png,.jpg}
+\graphicspath{{./res/}}
+
+\title{YamYams}
+
+\begin{document}
+
+\maketitle
+
+\section{Lösungsidee und Quelltext}
+
+\subsection{Theoretische Betrachtung}
+Die Welt(Terrain) besteht aus 2-dimensional angeordneten
+Feldern(Field). Jedes Feld hat die Eigenschaft, ob es begehbar(walkable) ist
+und zudem Meta-Daten(meta). Die Meta-Daten Field.TARGET gibt an, dass dieses
+Feld ein Ziel der Yamyams ist. Der Grundzustand der Meta-Daten ist Field.NONE.
+Die Position der Felder wird durch die Klasse(Point) beschrieben.
+\newline
+\newline
+Die Bewegung der Yamyams kann man in einem Graphen darstellen. Dieser ist
+gerichtet. Die Knoten sind die Positionen der Menge aller begehbaren Felder,
+da das Yamyam andere Felder nicht betreten kann und sich deshalb dort nicht aufhalten
+kann. Die Verbindungen zwischen den Knoten folgen den Gesetzen, nach denen sich
+die Yamyams bewegen können. Das heißt, dass jeder Knoten(Feld) mit den
+Knoten(Feldern) verbunden ist, die von den erstgenanten Feld(Knoten) erreichbar
+sind. Die Anzahl an Kanten eines Knotens kann maximal 4 sein, weil sich das
+Yamyam höchstens in 4 Richtungen von einem Feld(Knoten) bewegen kann. Das heißt
+auch, dass die maximale Anzahl an Kanten im Graphen n*4 (n = Anzahl der
+Knoten(Felder)) sein kann.
+\newline
+\newline
+Wenn man die Kanten des Graphen dreht, erhält man einen Graphen, wo jeder
+Knoten(Feld) mit den Knoten(Feldern) verbunden ist, von denen man das
+erstgenannte Feld erreicht. Sichere Knoten(Felder) sind Knoten(Felder), von
+denen man immer direkt oder indirekt einen Zielknoten(Zielfeld) erreicht. Nun
+gibt es Knoten(Felder), von denen man nie direkt oder indirekt einen
+Zielknoten(Zielfeld) erreicht. Diese Knoten(Felder) werde ich hier als unsicher
+bezeichnen. Jetzt sind Knoten(Felder), von denen man unsichere Knoten indirekt
+oder direkt erreicht, nicht sicher. Das heißt, dass alle anderen Knoten(Felder)
+sicher sind. Alle Knoten, die direkt einen Knoten ereichen, der entweder direkt
+oder indirekt mit dem Zielknoten verbunden ist oder der Zielknoten selbst ist,
+sind direkt oder indirekt mit dem Zielknoten verbunden.
+\subsection{Praktische Umsetzung}
+Fangen wir bei der Wurzel an. Als Erstes muss die Welt geladen werden. Dafür
+habe ich die Klasse Terrain Loader mit der Funktion load() geschrieben, die die
+Welt vorschriftsgemäß lädt.
+\begin{lstlisting}
+public static Terrain load(File file)
+\end{lstlisting}
+O(n) n = Anzahl der Kacheln
+\newline
+\newline
+Nachdem die Welt geladen ist, muss nun der Graph für die Analyse der
+Welt generiert werden. Dafür habe ich die Klasse Terrain Graph geschrieben, die
+beim Initialisieren die Welt(Terrain) übergeben bekommt.
+\begin{lstlisting}
+public TerrainGraph(Terrain terrain) {
+	super(terrain.getWalkableFields(true));
+	this.terrain = terrain;
+	generate(this::terrainFunction,true);
+}
+\end{lstlisting}
+Die TerrainGraph Klasse stammt von meiner Graph Klasse ab.
+\begin{lstlisting}
+public class Graph<T>
+\end{lstlisting}
+T ist ein primitiver Typ,
+mit denen die Knoten des Graphen beschrieben werden. In Falle der TerrainGraph
+Klasse ist T = Point(Position der Felder der Welt), da die TerrainGraph Klasse
+von der Graph Klasse abstammt. 
+\newline
+\newline
+Die terrain.getWalkableFields(true) Funktion gibt
+die Positionen aller begehbaren Felder zurück, da beim Erstellen einer
+Instanz meiner Graph Klasse eine feste Anzahl an Knoten benötigt wird.
+Hierfür wird der Rückgabewert der terrain.getWalkableFields(true) Funktion
+genutzt.
+\begin{lstlisting}
+public Graph(T[] nodes){
+	nodetotype = nodes;
+	AtomicInteger ids = new AtomicInteger();
+	typetonode = Stream.of(nodes)
+		.collect(Collectors.toMap(k -> k,v -> ids.getAndIncrement()));
+}
+\end{lstlisting}
+O(n) n=Anzahl der Knoten
+\newline
+Jedem Knoten wird beim Erstellen eine Nummer zugewiesen. Dies ist wichtig, da
+der Graph auf einer Adjaszenzliste basiert. Um einen Knoten in seine Nummer
+umzuwandeln, wird die get Funktion der typetonode Map verwendet. 
+\begin{lstlisting}
+private Map<T,Integer> typetonode
+\end{lstlisting}
+Um einen Knoten anhand seine Nummer herauszufinden wird, die nodetotype Array
+verwendet.
+\begin{lstlisting}
+private T[] nodetotype
+\end{lstlisting}
+\ \\
+Die Welt an sich wird zudem auch noch in der Instance der TerrainGraph Klasse
+gespeichert. Mit der Funktion generate werden die Kanten zwichen den Knoten
+generiert. 
+\begin{lstlisting}
+public void generate(Function<T,Stream<T>> generate,boolean reversed)
+\end{lstlisting}
+Der Funktion wird eine Funktion übergeben, die als Eingabewert einen
+beliebigen Knoten bekommt und die Knoten, mit denen er verbunden
+ist, als Stream zurückgibt. Aus diesen Werten bastelt die Graph Klasse eine
+Adjaszenzliste. Die Graph Klasse besitzt 2 Adjaszenzlisten (graph und
+graphreversed). Graphreversed ist der Graph mit umgedrehten Kanten. Welche
+Adjaszenzliste als Erstes generiert wird, entscheidet der reversed Parameter.
+Dieser gibt an, für welche Adjaszenzliste die übergebene Funktion gedacht ist.
+\begin{lstlisting}
+public void generate(Function<T,Stream<T>> generate,boolean reversed){
+	if(reversed){
+		graphreversed = generateGraph(generate);
+		graph = reverseGraph(graphreversed);
+	}else{
+		graph = generateGraph(generate);
+		graphreversed = reverseGraph(graph);
+	}
+}
+\end{lstlisting}
+Mit der generateGraph Funktion wird der Graph generiert und mit der reverseGraph
+Funktion werden die Kanten eines Graphen umgedreht. Das Generieren der
+Adjaszenzliste funktioniert folgendermaßen.
+\begin{lstlisting}
+private int[][] generateGraph(Function<T,Stream<T>> generate){
+	int[][] result = Stream.of(nodetotype)
+		.parallel()
+		.map(generate)
+		.map(i -> i
+			.mapToInt(n -> typetonode.get(n))
+			.toArray())
+		.toArray(int[][]::new);
+	return result;
+}
+\end{lstlisting}
+O(n) n=Anzahl der Verbindungen im Graphen, in unserem Fall n*4, wenn n = Anzahl
+der Knoten.
+\newline
+\newline
+Die Funktion zum Umdrehen der Kanten sieht folgendermaßen aus.
+\begin{lstlisting}
+private int[][] reverseGraph(int[][] othergraph){
+	Builder<Integer>[] reversedgraph = new Builder[othergraph.length];
+	for(int i=0;i<reversedgraph.length;i++){
+		reversedgraph[i] = Stream.builder();
+	}
+	IntStream.range(0,othergraph.length)
+		.parallel()
+		.forEach(i -> IntStream.of(othergraph[i])
+				.forEach(n -> reversedgraph[n].add(i)));
+	return Stream.of(reversedgraph)
+			.parallel()
+			.map(i -> i.build()
+					.mapToInt(n->n)
+					.toArray())
+			.toArray(int[][]::new);
+}
+\end{lstlisting}
+O(n) n=Anzahl der Verbindungen im Graphen, in unserem Fall n*4, wenn n = Anzahl
+der Knoten.
+\newline
+\newline
+Um den Abschnitt der Generierung des Graphen abzuschließen, fehlt nur noch die
+terrainFunction aus dem Konstruktor der TerrainGraph Klasse. Diese nutzt den
+Fakt aus, dass man von allen Feldern(Knoten) in einer Richtung von einem Feld
+aus (abgebrochen durch ein nicht begehbares Feld oder ein Zielfeld), dieses Feld
+erreichen kann, wenn in der anderen Richtung das Nachbarfeld nicht
+begehbar(walkable) ist. Dies ist so, da alle Yamyams, die auf diesen Felder
+stehen, wenn sie in die entgegengesetze Richtung laufen, gegen eine Wand
+rauschen und damit stehenbleiben würden.
+Das gilt aber nicht für Zielfelder. Zielfelder werden von allen Feldern in
+allen(4) Richtungen von diesem Feld aus (abgebrochen durch ein nicht begehbares
+Feld oder ein Zielfeld) erreicht. Das ist so, da alle Yamyams, die von diesen
+Feldern kommen und Richtung Zielfeld steuern, irgendwann über dieses Zielfeld
+laufen und dann stehenbleiben, da sie ja im Ziel sind. Das sieht implementiert
+ungefähr so aus.
+\begin{lstlisting}
+public Stream<Point> terrainFunction(Point point){
+	if(terrain.getField(point).meta==Field.TARGET){
+		return IntStream.range(0,4)
+			.parallel()
+			.mapToObj(i -> getAllPointsInDirection(point,i))
+			.flatMap(i->i);
+	}else{
+		return IntStream.range(0,4)
+			.parallel()
+			.filter(i -> !terrain.getField(moveonceback(point,i)).walkable)
+			.mapToObj(i -> getAllPointsInDirection(point,i))
+			.flatMap(i->i);
+	}
+}
+\end{lstlisting}
+O(n) n=Anzahl der Verbindungen, also für alle Knoten maximal n*4, wenn n =
+Anzahl der begehbaren Felder.
+\newline
+Die Funktion geht erstmal durch alle Richtungen 0-3 durch.
+\begin{lstlisting}
+public static final int UP = 0;
+public static final int Down = 1;
+public static final int Left = 2;
+public static final int Right = 3;
+\end{lstlisting}
+Die moveonceback-Funktion gibt mir die Nachbarposition der übergebenen Position
+in der entgegengesetzten Richtung der übergebenen Richtung zurück.
+\begin{lstlisting}
+public Point moveonceback(Point start,int direction)
+\end{lstlisting}
+Die getAllPointsInDirection-Funktion gibt mir alle Punkte in einer Richtung von
+einem übergebenen Startpunkt aus in der übergebenen Richtung, die begehbar
+und keine Zielfelder sind, zurück, bis man auf ein nicht begehbares Feld oder
+Zielfeld stößt.
+\begin{lstlisting}
+private Stream<Point> getAllPointsInDirection(Point start,int direction){
+	Builder<Point> points = Stream.builder();
+	Stream.iterate(moveonce(start,direction),i -> moveonce(i,direction))
+		.peek(i -> {
+			if(terrain.getField(i).walkable
+				&&terrain.getField(i).meta!=Field.TARGET){
+					points.add(i);
+				}
+			})
+		.filter(i -> (!terrain.getField(i).walkable)
+			||terrain.getField(i).meta==Field.TARGET)
+		.findAny();
+	return points.build();
+}
+\end{lstlisting}
+O(n) n=Anzahl an zurückgegebenen Positionen.
+\newline
+Die moveonce-Funktion gibt mir die Nachbarposition der übergenen Position in
+der übergebenen Richtung zurück.
+\begin{lstlisting}
+public Point moveonce(Point start,int direction)
+\end{lstlisting}
+Die Funktion getAllPointsInDirection fügt solange Feld für Feld in der
+übergebenen Richtung Positionen von Feldern, die begehbar und nicht Ziele
+der Yamyams sind, zur Liste points hinzu, bis sie auf ein Feld stößt, welches
+entweder ein Zielfeld ist oder nicht begehbar ist. Die Zielfelder der Yamyams
+werden nicht zur Liste hinzugefügt, da man sich von diesen nicht mehr weiter
+bewegen kann. Wenn man im Ziel ist, bleibt man im Ziel.
+\newline
+\newline
+Da jetzt aber die terrainFunction alle Felder(Knoten) zurückgibt, welche das
+übergebene Feld(Knoten) erreichen, muss im Konstruktor des TerrainGraph bei
+generate reversed = true übergeben werden, damit der Graph mit dem Modell,
+welches ich in der theoretischen Betrachtung aufgestellt habe, übereinstimmt.
+\newline
+\newline
+Um jetzt die sicheren Felder herauszufinden, werden als Erstes die Zielfelder
+benötigt. Dafür nutze ich die terrain.getMetaFields-Funktion, die mir die
+Positionen von Feldern mit einer bestimmten Meta-Date zurückgeben. In diesem
+Fall Field.TARGET.
+\begin{lstlisting}
+terrain.getMetaFields(Field.TARGET);
+\end{lstlisting}
+\ \\
+Nach den Zielknoten(Zielfelder) werden die unsicheren Knoten(Felder) benötigt.
+Diese sind nie dierekt oder indirekt mit den Zielknoten verbunden. Hierfür gibt
+es die Funktion getNotConnected von der Graph Klasse.
+\begin{lstlisting}
+public Stream<T> getNotConected(T[] nodes,boolean reversed){
+	BitSet result = getConectedRaw(typetonodes(nodes),reversed);
+	result.flip(0,graph.length);
+	return result.stream()
+		.mapToObj(i -> nodetotype[i]);
+}
+\end{lstlisting}
+Die typetonodes-Funktion wandelt eine Menge an Knoten in ihre dazugehörigen
+Nummern um und gibt diese zum weiteren Verarbeiten als Stream zurück.
+\begin{lstlisting}
+private IntStream typetonodes(T[] types){
+	return Stream.of(types).mapToInt(i -> typetonode.get(i));
+}
+\end{lstlisting}
+Die Funktion getNotConected nimmt das Ergebniss der Funktion
+getConectedRaw, welche ein BitSet zurückgibt. Diese gibt an, welche Knoten
+direkt oder indierekt mit den eingegebenen Zielknoten(nodes) verbunden sind.
+Wenn man alle Bits des BitSet invertiert, erhält man die unsicheren
+Knoten(Knoten, von denen man nie einen Zielknoten erreicht). Reversed gibt an,
+ob die Version mit umgedrehten Kanten des Graphen verwendet werden soll oder
+die mit den nicht gedrehten Kanten. Die getConectedRaw-Funktion ist wie folgt
+implementiert.
+\begin{lstlisting}
+private BitSet getConectedRaw(IntStream nodes,boolean reversed){
+	BitSet result = new BitSet(nodetotype.length);
+	nodes.parallel().forEach(node -> investGraph(node,result,reversed));		
+	return result;
+}
+\end{lstlisting}
+Als Erstes wird ein BitSet, welches so groß ist, dass jeder Knoten sein eigenes
+Bit hat, erstellt. Danach wird der Graph von den Zielknoten aus infiziert. Die
+Funktion investGraph ist eine Rekursive-Graph-Infizier-Funktion und ist wie
+folgt implementiert.
+\begin{lstlisting}
+private void investGraph(int node,BitSet invested,boolean reversed){
+	if(!invested.get(node)){
+		invested.set(node);
+		if(reversed){
+			IntStream.of(graphreversed[node])
+				.parallel()
+				.forEach(conected -> 
+					investGraph(conected,invested,reversed));
+		}else{
+			IntStream.of(graph[node])
+				.parallel()
+				.forEach(conected -> 
+					investGraph(conected,invested,reversed));
+		}
+	}
+}
+\end{lstlisting}
+Die Funktion infiziert alle direkt verbundenen Knoten vom aktuellen Knoten aus,
+wenn dieser noch nicht infiziert wurde. Alle schon infizierten Knoten findet man im
+BitSet invested. Die getConectedRaw-Funktion benötigt nach meiner Definition
+des Graphen die Version mit den umgedrehten Kanten, da wir wissen wollen, von
+welchem Feld(Knoten) wir direkt oder indierekt auf die Zielfelder(Zielknoten)
+gelangen und von diesen Zielfeldern(Zielknoten) aus die Analyse starten. Somit
+nutzt die Funktion die Aussage aus, dass alle Knoten, die direkt einen Knoten
+erreichen, der entweder direkt oder indirekt mit dem Zielknoten verbunden
+oder der Zielknoten selbst ist, sind direkt oder indirekt mit dem Zielknoten verbunden.
+\newline
+\newline
+Die getNotConected-Funktion invertiert einfach nur das von getConectedRaw
+zurückgegebene Bitset von der Analyse der übergenen Knoten(nodes) und gibt somit
+dann die Felder, die nicht mit einem Zielknoten verbunden sind, zurück.
+\begin{lstlisting}
+public Stream<T> getNotConected(T[] nodes,boolean reversed){
+	BitSet result = getConectedRaw(typetonodes(nodes),reversed);
+	result.flip(0,graph.length);
+	return result.stream()
+			.mapToObj(i -> nodetotype[i]);
+}
+\end{lstlisting}
+\ \\
+Schlussendlich muss man die getNotConected-Funktion einmal auf die Zielknoten
+anwenden, um die unsicheren Knoten herauszufinden und noch einmal, um die
+sicheren Knoten zu identifizieren.
+\begin{lstlisting}
+getNotConected(targets,true); //Unsicher
+getNotConected(getNotConected(targets,true),true); //Sicher
+\end{lstlisting}
+
+\section{Zusatz}
+Als Zusatz hab ich mir eine Funktion ausgedacht, mit der man die
+Wahrscheinlichkeiten von einem Knoten(Feld) auf einen Zielknoten(Zielfeld) zu
+gelangen, berrechnet. Diese Wahrscheinlichkeit von einem
+Knoten berrechnet sich aus dem Durchschnitt der Wahrscheinlichkeiten der
+Knoten(Feldern), die man von den erstgennanten Knoten(Feld) erreicht. Die
+Wahrscheinlichkeit eines Knoten ist aber nur bestimmbar, wenn die
+Wahrscheinlichkeit der Knoten, die man von den erstgenannten Knoten erreicht,
+bestimmbar ist.
+Deshalb ist Voraussetzung, dass man die Knoten kennt, von denen man
+immer(fullprobability) und von denen man niemals(noprobability) ein Zielfeld
+erreicht und diese wurden ja im vorherigen Schritt bestimmt.
+\begin{lstlisting}
+public Entry<T,Float>[] getProbability(T[] fullprobability,T[] noprobability
+					,boolean reversed){
+	float[] probability = new float[nodetotype.length];
+	Arrays.fill(probability,-1);
+	Stream.of(fullprobability).parallel()
+		.forEach(i -> probability[typetonode.get(i)] = 1);
+	Stream.of(noprobability).parallel()
+		.forEach(i -> probability[typetonode.get(i)] = 0);
+	if(reversed){
+		getProbability(probability,graphreversed,graph
+			,fullprobability.length+noprobability.length);
+		
+	}else{
+		getProbability(probability,graphreversed,graph
+			,fullprobability.length+noprobability.length);
+	}
+	System.out.println();
+	return IntStream.range(0,nodetotype.length).parallel()
+		.mapToObj(i -> new SimpleEntry<T,Float>(nodetotype[i]
+			,probability[i]))
+		.toArray(Entry[]::new);
+}
+\end{lstlisting}
+Reversed gibt an, ob die Version mit umgedrehten Kanten des Graphen verwendet
+werden soll oder die mit den nicht gedrehten Kanten. In probability werden die
+Wahrscheinlichkeiten gespeichert. Hierbei werden die Wahrscheinlichkeiten in
+einer float Array gespeichert. Die einzelnen Wahrscheinlichkeiten befinden sich
+hierbei in der Array an den im Konstruktor zugewiesenen Stellen(Nummern). Der
+Wahrscheinlichskeitwert -1 sagt aus, dass die Wahrscheinlichkeit von diesen
+Knoten nicht bestimmt werden kann. Die Wahrscheinlichskeitwerte 0-1 sagen aus,
+dass die Wahrscheinlichskeit von diesen Knoten bestimmt werden kann und der
+Wert mal 100 ergibt die prozentuale Wahrscheinlichkeit. Die Anzahl an Knoten mit
+bestimmbaren Wahrscheinlichkeiten beträgt zum Funktionsaufruf die Anzahl an
+Feldern, von denen man immer, plus die, von denen man nie auf ein Zielfeld
+gelangt.
+\begin{lstlisting}
+private void getProbability(float[] probability,int[][] thegraph
+				,int[][] thegraphreversed,int oldsize){
+	AtomicInteger newsize = new AtomicInteger();
+	if(true){
+		int[] definable = new int[thegraph.length];
+		float[] newprobability= new float[thegraph.length];
+		IntStream.range(0,thegraph.length).parallel()
+			.filter(i -> probability[i]>=0)
+			.forEach(i -> IntStream.of(thegraph[i])
+				.forEach(n -> {
+					definable[n]++;
+					newprobability[n]+=probability[i];
+				}));
+		IntStream.range(0,thegraph.length).parallel()
+			.filter(i -> definable[i]>=thegraphreversed[i].length)
+			.peek(i -> newsize.incrementAndGet())
+			.filter(i -> thegraphreversed[i].length>0)
+			.forEach(i -> 
+				probability[i] = newprobability[i]
+					/(float)thegraphreversed[i].length);
+	}
+	if(newsize.get()!=oldsize){
+		getProbability(probability,thegraph,thegraphreversed,newsize.get());
+	}
+}
+\end{lstlisting}
+Thegraph ist der Graph, der zur Analyse genutzt wird. Thegraphreversed ist der
+Graph, der zur Analyse genutzt wird aber mit umgedrehten Kanten. Probability
+sind die schon bekannten Wahrscheinlichkeiten. Oldsize gibt die Anzahl an
+bestimmbaren Feldern an. Jetzt werden alle Felder(Knoten) mit bestimmbarer
+Wahrscheinlichkeit durgegangen und geschaut, welche Felder(Knoten) die
+erstgenanten Felder(Knoten) erreichen. Jetzt wird für jedes Feld(Knoten)
+gezählt, wie oft dieses ein Feld(Knoten) mit bestimmbarer Wahrscheinlichkeit
+erreicht und diese Wahrscheinlichkeit wird zu einer Summe an
+Wahrscheinlichkeiten für das erstgenannte Feld(Knoten).
+Im zweiten Schritt wird geschaut, ob man von einem Feld(Knoten) immer Felder mit
+bestimmbarer Wahrscheinlichkeit erreicht.
+Wenn ja, dann wird diesem Feld(Knoten) als neue Wahrscheinlichkeit der
+Durchschnitt der Wahrscheinlichkeiten der von diesem Feld(Knoten) erreichbaren
+Feldern(Knoten) zugewiesen. Diese errechnet man aus der Summe der
+Wahrscheinlichkeiten dieses Feldes(Knoten) durch die Anzahl an Feldern, die von
+dem erstgenannten Feld(Knoten) erreicht werden können.
+Zudem wird gezählt, wie oft ein Feld(Knoten) immer Felder(Knoten) mit
+bestimmbarer Wahrscheinlichkeit erreicht. Wenn die Anzahl an bestimmbaren
+Wahrscheinlichkeiten sich verändert hat, in Rückblick auf den vorherigen
+Rekursionsschritt, dann wird die Funktion reinkarniert.
+\newline
+\newline
+Bei dieser Anwendung ist es wichtig, dass die Kanten des Graphen, der
+für die Betrachtung genutzt wird, umgedreht sind, da jeder Knoten(Feld) mit den
+Knoten(Feldern) verbunden ist, von denen man das erstgenannten Feld(Knoten)
+erreicht.
+Die obere getProbability-Funktion packt nun die Ergebnisse der Funktion in eine
+Entry Array, sodass jedes Element die Position des Feldes(Knoten) mit den
+zugehörigen Wahrscheinlichkeiten enthält.
+
+\section{Beispiele}
+Zu jedem Beispiel gibt es 2 Ausgaben. Das erste Bild zeigt die sicheren(grün)
+und unsicheren(rot) Felder an. Das zweite Bild zeigt die Wahrscheinlichkeiten
+von einem Feld auf ein Zielfeld zu gelangen. Dabei wird eine Abstufung von
+rot(0\%) über gelb(50\%) bis grün(100\%) vorgenommen.
+\newcounter{i}
+\forloop{i}{1}{\value{i} < 7}%
+{%
+	\subsection{Beispiel \arabic{i}}
+	\includegraphics[scale=0.5]{yamyams\arabic{i}_saveandunsave}
+	\includegraphics[scale=0.5]{yamyams\arabic{i}_plausibility}
+}
+
+\section{JavaDoc}
+Bei Fragen gibt es ein JavaDoc in den ``Torkelnde\_Yamyams/doc/'' Ordner.
+
+\end{document}

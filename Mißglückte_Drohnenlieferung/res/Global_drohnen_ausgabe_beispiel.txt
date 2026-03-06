@@ -1,0 +1,9 @@
+0 0 O__S____
+0 1 W_______
+0 2 ________
+1 0 OSON____
+1 1 WOWOOOOS
+1 2 SW_WWWWW
+2 0 ON______
+2 1 WOOOOOOO
+2 2 NWWWWWWN
